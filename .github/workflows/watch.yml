@@ -48,6 +48,5 @@ jobs:
           POLL_SECONDS: ${{ github.event.inputs.poll_seconds || '21000' }}
           CHECK_SECONDS: "30"
           SKIP_INSTALL: "1"        # already installed in the previous step
-          STANDBY: "1"             # backup only: idle while the AWS watcher publishes status
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python dump_chart.py
