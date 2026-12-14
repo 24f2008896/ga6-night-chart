@@ -62,5 +62,13 @@
   "level": "info",
   "kind": "started",
   "text": "Watcher started on actions: checking every 30s"
+ },
+ {
+  "id": "1797269385820-actions",
+  "t": "2026-12-14T17:29:45Z",
+  "host": "actions",
+  "level": "warn",
+  "kind": "stopped",
+  "text": "Watcher on actions reached the end of its window and stopped"
  }
 ]
