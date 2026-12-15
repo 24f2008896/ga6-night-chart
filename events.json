@@ -104,11 +104,11 @@
   "text": "Watcher started on actions: checking every 30s"
  },
  {
-  "id": "1797353623638-actions",
-  "t": "2026-12-15T16:53:43Z",
+  "id": "1797353688908-actions",
+  "t": "2026-12-15T16:54:48Z",
   "host": "actions",
-  "level": "warn",
-  "kind": "stopped",
-  "text": "Watcher on actions reached the end of its window and stopped"
+  "level": "info",
+  "kind": "started",
+  "text": "Watcher started on actions: checking every 30s"
  }
 ]
