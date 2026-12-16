@@ -120,19 +120,11 @@
   "text": "Watcher on actions reached the end of its window and stopped"
  },
  {
-  "id": "1797374742286-actions",
-  "t": "2026-12-15T22:45:42Z",
+  "id": "1797395806653-actions",
+  "t": "2026-12-16T04:36:46Z",
   "host": "actions",
   "level": "info",
   "kind": "started",
   "text": "Watcher started on actions: checking every 30s"
- },
- {
-  "id": "1797395772246-actions",
-  "t": "2026-12-16T04:36:12Z",
-  "host": "actions",
-  "level": "warn",
-  "kind": "stopped",
-  "text": "Watcher on actions reached the end of its window and stopped"
  }
 ]
