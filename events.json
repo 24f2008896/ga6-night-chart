@@ -230,5 +230,13 @@
   "level": "error",
   "kind": "attempt_cap",
   "text": "All 8 attempts used while the chart was open; still watching"
+ },
+ {
+  "id": "1797458935814-actions",
+  "t": "2026-12-16T22:08:55Z",
+  "host": "actions",
+  "level": "warn",
+  "kind": "stopped",
+  "text": "Watcher on actions reached the end of its window and stopped"
  }
 ]
