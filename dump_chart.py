@@ -46,7 +46,7 @@ GH_API = os.environ.get("GH_API", "https://api.github.com").rstrip("/")
 GH_READ_TOKEN = (os.environ.get("GH_TOKEN") or os.environ.get("GH_PUSH_TOKEN") or "").strip()
 PUSH_TOKEN = os.environ.get("GH_PUSH_TOKEN", "").strip()
 # Mask secrets in the GitHub Actions run log only — never written to logs.txt
-for secret in (P.get("quizSign"), P.get("email"), GEMINI_KEY, CLAUDE_TOKEN):
+for secret in (P.get("quizSign"),P.get("email"),OPENROUTER_KEY,CLAUDE_TOKEN):
     if secret and os.environ.get("GITHUB_ACTIONS"):
         print(f"::add-mask::{secret}")
 
@@ -54,15 +54,26 @@ LOGFILE = os.path.join(HERE, "logs.txt")
 STATUSFILE = os.path.join(HERE, "status.json")
 LOG_MAX_LINES = 60000
 _log_writes = 0
-_SECRETS = [s for s in (P.get("quizSign"), P.get("email"), GEMINI_KEY, CLAUDE_TOKEN, GH_READ_TOKEN, PUSH_TOKEN,
-                        urllib.parse.quote(P.get("quizSign", ""), safe=""),
-                        urllib.parse.quote(P.get("email", ""), safe="")) if s and len(s) >= 6]
+_SECRETS = [
+    s for s in (
+        P.get("quizSign"),
+        P.get("email"),
+        OPENROUTER_KEY,
+        CLAUDE_TOKEN,
+        GH_READ_TOKEN,
+        PUSH_TOKEN,
+        urllib.parse.quote(P.get("quizSign", ""), safe=""),
+        urllib.parse.quote(P.get("email", ""), safe="")
+    )
+    if s and len(s) >= 6
+]
 _SECRETS.sort(key=len, reverse=True)
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+(@|%40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 # token shapes that must never reach the public repo, whatever their value
 SECRETISH = re.compile(r"quizSign=[A-Za-z0-9.%+/=_-]{20,}|v2\.\d{8,}\.[A-Za-z0-9+/=%_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}"
                        r"|github_pat_[A-Za-z0-9_]{20,}|sk-ant-[A-Za-z0-9_-]{10,}|AIza[0-9A-Za-z_-]{20,}"
-                       r"|x-access-token:[A-Za-z0-9_]{20,}")
+                       r"|x-access-token:[A-Za-z0-9_]{20,}"
+                       r"|sk-or-v1-[A-Za-z0-9_-]{20,}")
 
 
 def redact(text):
@@ -536,72 +547,124 @@ def claude_extract(dump, shots, partial, assignment_hint):
         return None
 
 
-def gemini_extract(dump, shots, partial, assignment_hint):
-    """Optional fallback: ask Gemini to read the chart from the DOM dump + screenshot.
 
-    Only called when the direct parsers cannot find enough values. Uses the free
-    Google AI Studio tier (GEMINI_API_KEY). Never raises.
-    """
-    if not GEMINI_KEY:
+def openrouter_extract(dump, shots, partial, assignment_hint):
+    """Vision fallback using OpenRouter."""
+
+    if not OPENROUTER_KEY:
+        log("openrouter fallback: API key missing")
         return None
-    page = dump.get("page", {})
-    prompt = (
-        "You extract data from a web page that shows a chart of revenue per date, "
-        "with no CSV download. Date codes look like D01, D02, ... (D followed by digits).\n"
-        "Return ONLY minified JSON exactly in this shape:\n"
-        '{"assignment":"<assignment id if visible, else null>","values":{"D01":123,"D02":456}}\n'
-        "Rules: values are whole-dollar amounts exactly as displayed (strip $ and commas); "
-        "include EVERY date code you can determine, in any order; do not invent dates or numbers; "
-        "no prose, no markdown fences.\n"
-        "A screenshot of the rendered page is attached — read labels, tooltips and the page table from it.\n"
-        f"Assignment hint: {assignment_hint!r}\n"
-        f"Partial extraction so far: {json.dumps(partial)[:1500]}\n"
-        f"Page text: {page.get('text', '')[:6000]}\n"
-        f"Tooltips: {' | '.join(dump.get('tooltips', []))[:3000]}\n"
-        f"Chart data: {json.dumps(page.get('libs', {}))[:12000]}"
-    )
-    parts = [{"text": prompt}]
-    if shots and len(shots[0]) < 8_000_000:
-        try:
-            parts.append({"inline_data": {"mime_type": "image/png",
-                                          "data": base64.b64encode(shots[0]).decode()}})
-        except Exception:
-            pass
-    body = {"contents": [{"role": "user", "parts": parts}],
-            "generationConfig": {"temperature": 0, "responseMimeType": "application/json",
-                                 "maxOutputTokens": 2048}}
-    for model in dict.fromkeys([GEMINI_MODEL, "gemini-2.5-flash"]):
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        try:
-            code, raw = http_abs("POST", url, body, {"x-goog-api-key": GEMINI_KEY}, timeout=120)
-        except Exception as e:  # network hiccup — stay quiet, direct parsing already tried
-            log("gemini fallback error:", type(e).__name__)
-            continue
+
+    try:
+        image_note = (
+            "A screenshot of the rendered page is attached. "
+            "Read all chart labels, tooltips and tables."
+            if shots else "No screenshot available."
+        )
+
+        prompt = llm_prompt(
+            dump,
+            partial,
+            assignment_hint,
+            image_note
+        )
+
+        content = [
+            {
+                "type": "text",
+                "text": prompt
+            }
+        ]
+
+        if shots and len(shots[0]) < 8_000_000:
+            image_data = base64.b64encode(shots[0]).decode("ascii")
+
+            content.append({
+                "type": "image_url",
+                "image_url": {
+                    "url": "data:image/png;base64," + image_data
+                }
+            })
+
+        body = {
+            "model": OPENROUTER_MODEL,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": content
+                }
+            ],
+            "temperature": 0,
+            "max_tokens": 2048,
+            "response_format": {
+                "type": "json_object"
+            }
+        }
+
+        headers = {
+            "Authorization": "Bearer " + OPENROUTER_KEY,
+            "HTTP-Referer": "https://github.com/24f2008896/ga6-night-chart",
+            "X-Title": "GA6 Night Chart Watcher"
+        }
+
+        code, raw = http_abs(
+            "POST",
+            "https://openrouter.ai/api/v1/chat/completions",
+            body,
+            headers,
+            timeout=120
+        )
+
+        response = parse_json_safe(
+            raw.decode("utf8", "ignore")
+        ) or {}
+
         if code != 200:
-            log(f"gemini fallback {model} HTTP {code}")
-            continue
-        d = parse_json_safe(raw.decode("utf8", "ignore")) or {}
-        if "error" in d:
-            log("gemini fallback error:", str(d["error"].get("message", ""))[:160])
-            continue
-        cand = (d.get("candidates") or [{}])[0]
-        txt = "".join(p.get("text", "") for p in cand.get("content", {}).get("parts", []))
-        obj = parse_json_safe(txt)
-        if obj is None:
-            m = re.search(r"\{.*\}", txt, re.S)
-            obj = parse_json_safe(m.group(0)) if m else None
-        if not isinstance(obj, dict):
-            log("gemini fallback: no JSON in reply")
-            continue
-        vals = {k: num(v) for k, v in (obj.get("values") or {}).items()
-                if CODE.match(str(k)) and num(v) is not None}
-        if not vals:
-            log("gemini fallback: no usable values")
-            continue
-        asg = obj.get("assignment") if isinstance(obj.get("assignment"), str) else None
-        log(f"gemini fallback ({d.get('modelVersion', model)}): {len(vals)} dates")
-        return {"assignment": asg, "values": vals}
-    return None
+            error = response.get("error", {})
+            log(
+                "openrouter fallback HTTP",
+                code,
+                str(error.get("message", ""))[:160]
+            )
+            return None
+
+        choices = response.get("choices") or []
+
+        if not choices:
+            log("openrouter fallback: no choices returned")
+            return None
+
+        message = choices[0].get("message", {})
+        answer = message.get("content", "")
+
+        if isinstance(answer, list):
+            answer = "".join(
+                part.get("text", "")
+                for part in answer
+                if isinstance(part, dict)
+            )
+
+        if not isinstance(answer, str):
+            log("openrouter fallback: invalid response")
+            return None
+
+        result = parse_llm_answer(answer, "openrouter")
+
+        if result:
+            log(
+                f"openrouter fallback ({OPENROUTER_MODEL}): "
+                f"{len(result['values'])} dates"
+            )
+
+        return result
+
+    except Exception as e:
+        log(
+            "openrouter fallback error:",
+            type(e).__name__,
+            str(e)[:120]
+        )
+        return None
 
 
 def expected_codes(objs):
@@ -640,7 +703,7 @@ def extract():
     if need_llm:
         log(f"extraction incomplete (assignment={assignment!r}, "
             f"{len(values)}/{len(expected) if expected else '?'} dates); trying LLM fallback")
-        llm = claude_extract(dump, shots, values, assignment) or gemini_extract(dump, shots, values, assignment)
+        llm = (claude_extract(dump, shots, values, assignment) or openrouter_extract(dump, shots, values, assignment))
         if llm:
             merged = dict(llm.get("values", {}))
             merged.update(values)  # direct parsing wins on conflicts
@@ -717,7 +780,11 @@ def primary_alive():
 
 
 CHECK_INTERVAL = int(os.environ.get("CHECK_SECONDS", "30"))
-MAX_ATTEMPTS = int(os.environ.get("MAX_ATTEMPTS", "8"))
+# 0 means unlimited attempts while the question remains open.
+MAX_ATTEMPTS = max(
+    0,
+    int(os.environ.get("MAX_ATTEMPTS", "0"))
+)
 
 
 def main():
@@ -799,10 +866,19 @@ def main():
                 git_commit(["logs.txt", "status.json"], "Update activity log")
             time.sleep(CHECK_INTERVAL); continue
         write_status(True, s.get("score", 0), "chart open")
-        log(f"chart is OPEN (best so far {s.get('score')}, attempt {attempts + 1}/{MAX_ATTEMPTS})")
+        attempt_label = (
+            f"{attempts + 1}/{MAX_ATTEMPTS}"
+            if MAX_ATTEMPTS
+            else f"{attempts + 1}/unlimited"
+        )
+        
+        log(
+            f"chart is OPEN "
+            f"(best so far {s.get('score')}, attempt {attempt_label})"
+        )
         if attempts == 0:
             notify("chart_open", f"Chart is OPEN — {HOST} watcher is extracting and submitting now", "success")
-        if attempts < MAX_ATTEMPTS:
+        if MAX_ATTEMPTS == 0 or attempts < MAX_ATTEMPTS:
             attempts += 1
             try:
                 result = extract()
