@@ -18,7 +18,9 @@ Other env: GITHUB_REPOSITORY, POLL_SECONDS (default 540), DRY_RUN=1 (no git/subm
            STANDBY=1 + GH_TOKEN (GitHub Actions backup: stay idle while the AWS watcher is live).
 """
 import base64, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+from datetime import datetime, timedelta, timezone
 
+IST = timezone(timedelta(hours=5, minutes=30), name="IST")
 BASE = os.environ.get("GA6_BASE", "https://exam.sanand.workers.dev").rstrip("/")
 QUERY = os.environ.get("GA6_QUERY", "").lstrip("?")
 POLL = int(os.environ.get("POLL_SECONDS", "540"))
@@ -84,14 +86,21 @@ def _trim_log():
 
 def log(*a):
     global _log_writes
-    line = redact(time.strftime("%Y-%m-%d %H:%M:%S") + " " + " ".join(str(x) for x in a))
+
+    timestamp = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
+    line = redact(timestamp + " " + " ".join(str(x) for x in a))
+
     print(line, flush=True)
+
     try:
         with open(LOGFILE, "a") as f:
             f.write(line + "\n")
+
         _log_writes += 1
+
         if _log_writes % 500 == 0:
             _trim_log()
+
     except Exception:
         pass
 
