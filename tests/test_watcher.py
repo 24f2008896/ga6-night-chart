@@ -147,7 +147,7 @@ def fresh_repo():
 
 
 def env(**kw):
-    e = {k: v for k, v in os.environ.items() if not k.startswith(("GA6_", "GH_", "GITHUB_", "CLAUDE", "GEMINI", "STANDBY"))}
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("GA6_", "GH_", "GITHUB_", "CLAUDE", "GEMINI", "OPENROUTER", "STANDBY"))}
     e.update(GA6_QUERY=D_QUERY, GA6_BASE=BASE, GH_API=BASE, GITHUB_REPOSITORY="test/repo", GH_PUSH_TOKEN=D_GH,
              CHECK_SECONDS="1", POLL_SECONDS="60", SKIP_INSTALL="1", WATCH_HOST="aws", MAX_ATTEMPTS="2")
     e.update({k: str(v) for k, v in kw.items()})
