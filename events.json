@@ -414,5 +414,13 @@
   "level": "error",
   "kind": "attempt_failed",
   "text": "Attempt 14/0 failed: RuntimeError: could not extract assignment/values (assignment='ENTIAL', dates=0)"
+ },
+ {
+  "id": "1797539317542-actions",
+  "t": "2026-12-17T20:28:37Z",
+  "host": "actions",
+  "level": "error",
+  "kind": "attempt_failed",
+  "text": "Attempt 15/0 failed: RuntimeError: could not extract assignment/values (assignment='ENTIAL', dates=0)"
  }
 ]
