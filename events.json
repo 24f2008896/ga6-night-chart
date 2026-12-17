@@ -1,13 +1,5 @@
 [
  {
-  "id": "1797469898324-actions",
-  "t": "2026-12-17T01:11:38Z",
-  "host": "actions",
-  "level": "info",
-  "kind": "status_ok",
-  "text": "GA6 status checks are working again"
- },
- {
   "id": "1797494652716-actions",
   "t": "2026-12-17T08:04:12Z",
   "host": "actions",
@@ -478,5 +470,13 @@
   "level": "success",
   "kind": "done",
   "text": "Full mark recorded (score 1). Watcher stopped."
+ },
+ {
+  "id": "1797542885153-actions",
+  "t": "2026-12-17T21:28:05Z",
+  "host": "actions",
+  "level": "info",
+  "kind": "started",
+  "text": "Watcher started on actions: checking every 30s"
  }
 ]
