@@ -7643,3 +7643,18 @@
 2026-12-17 21:27:08 IST no chart open
 2026-12-17 21:27:38 IST no chart open
 2026-12-17 21:28:09 IST no chart open
+2026-12-17 21:28:43 IST no chart open
+2026-12-17 21:29:13 IST no chart open
+2026-12-17 21:29:44 IST no chart open
+2026-12-17 21:30:44 IST status error: TimeoutError The read operation timed out
+2026-12-17 21:31:15 IST no chart open
+2026-12-17 21:31:46 IST no chart open
+2026-12-17 21:32:17 IST no chart open
+2026-12-17 21:32:47 IST no chart open
+2026-12-17 21:33:18 IST no chart open
+2026-12-17 21:33:49 IST no chart open
+2026-12-17 21:34:19 IST no chart open
+2026-12-17 21:34:50 IST no chart open
+2026-12-17 21:35:21 IST no chart open
+2026-12-17 21:35:52 IST no chart open
+2026-12-17 21:36:22 IST no chart open
