@@ -8141,3 +8141,5 @@
 2026-12-18 03:22:17 IST EVENT [success] done: Full mark recorded (score 1). Watcher stopped.
 2026-12-18 03:24:15 IST [actions] polling /night-chart-status every 30s for 21000s
 2026-12-18 03:24:15 IST EVENT [info] started: Watcher started on actions: checking every 30s
+2026-12-18 03:24:18 IST full mark already recorded - nothing to do
+2026-12-18 03:24:18 IST EVENT [success] done: Full mark recorded (score 1). Watcher stopped.
