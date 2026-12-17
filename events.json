@@ -1,5 +1,13 @@
 [
  {
+  "id": "1797459409002-actions",
+  "t": "2026-12-16T22:16:49Z",
+  "host": "actions",
+  "level": "error",
+  "kind": "attempt_failed",
+  "text": "Attempt 6/8 failed: RuntimeError: could not extract assignment/values (assignment='ENTIAL', dates=0)"
+ },
+ {
   "id": "1797459523532-actions",
   "t": "2026-12-16T22:18:43Z",
   "host": "actions",
@@ -464,19 +472,11 @@
   "text": "Full mark recorded (score 1). Watcher stopped."
  },
  {
-  "id": "1797542459029-actions",
-  "t": "2026-12-17T21:20:59Z",
+  "id": "1797542523972-actions",
+  "t": "2026-12-17T21:22:03Z",
   "host": "actions",
   "level": "info",
   "kind": "started",
   "text": "Watcher started on actions: checking every 30s"
- },
- {
-  "id": "1797542462342-actions",
-  "t": "2026-12-17T21:21:02Z",
-  "host": "actions",
-  "level": "success",
-  "kind": "done",
-  "text": "Full mark recorded (score 1). Watcher stopped."
  }
 ]
