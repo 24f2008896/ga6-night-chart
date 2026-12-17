@@ -7973,3 +7973,5 @@
 2026-12-18 02:02:39 IST openrouter fallback: no usable values
 2026-12-18 02:02:39 IST attempt failed: RuntimeError could not extract assignment/values (assignment='ENTIAL', dates=0)
 2026-12-18 02:02:39 IST EVENT [error] attempt_failed: Attempt 19/0 failed: RuntimeError: could not extract assignment/values (assignment='ENTIAL', dates=0)
+2026-12-18 02:03:11 IST full mark already recorded - nothing to do
+2026-12-18 02:03:11 IST EVENT [success] done: Full mark recorded (score 1). Watcher stopped.
