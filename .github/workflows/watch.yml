@@ -43,10 +43,15 @@ jobs:
       - name: Poll GA6 every 30s and complete the chart task when it opens
         env:
           GA6_QUERY: ${{ secrets.GA6_QUERY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: google/gemini-3.8-flash
+        
+          MAX_ATTEMPTS: "0"
+        
           GITHUB_REPOSITORY: ${{ github.repository }}
           POLL_SECONDS: ${{ github.event.inputs.poll_seconds || '21000' }}
           CHECK_SECONDS: "30"
-          SKIP_INSTALL: "1"        # already installed in the previous step
+          SKIP_INSTALL: "1"
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python dump_chart.py
