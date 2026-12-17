@@ -7953,3 +7953,8 @@
 2026-12-18 01:58:37 IST openrouter fallback: no usable values
 2026-12-18 01:58:37 IST attempt failed: RuntimeError could not extract assignment/values (assignment='ENTIAL', dates=0)
 2026-12-18 01:58:37 IST EVENT [error] attempt_failed: Attempt 15/0 failed: RuntimeError: could not extract assignment/values (assignment='ENTIAL', dates=0)
+2026-12-18 01:59:09 IST chart is OPEN (best so far 0, attempt 16/unlimited)
+2026-12-18 01:59:31 IST extraction incomplete (assignment='ENTIAL', 0/? dates); trying LLM fallback
+2026-12-18 01:59:36 IST openrouter fallback: no usable values
+2026-12-18 01:59:36 IST attempt failed: RuntimeError could not extract assignment/values (assignment='ENTIAL', dates=0)
+2026-12-18 01:59:36 IST EVENT [error] attempt_failed: Attempt 16/0 failed: RuntimeError: could not extract assignment/values (assignment='ENTIAL', dates=0)
