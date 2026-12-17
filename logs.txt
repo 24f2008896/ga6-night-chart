@@ -7879,3 +7879,7 @@
 2026-12-18 01:42:36 IST no chart open
 2026-12-18 01:43:07 IST chart is OPEN (best so far 0, attempt 1/unlimited)
 2026-12-18 01:43:07 IST EVENT [success] chart_open: Chart is OPEN — actions watcher is extracting and submitting now
+2026-12-18 01:43:31 IST extraction incomplete (assignment='ENTIAL', 0/? dates); trying LLM fallback
+2026-12-18 01:43:51 IST openrouter fallback: no usable values
+2026-12-18 01:43:51 IST attempt failed: RuntimeError could not extract assignment/values (assignment='ENTIAL', dates=0)
+2026-12-18 01:43:51 IST EVENT [error] attempt_failed: Attempt 1/0 failed: RuntimeError: could not extract assignment/values (assignment='ENTIAL', dates=0)
