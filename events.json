@@ -1,13 +1,5 @@
 [
  {
-  "id": "1797469652608-actions",
-  "t": "2026-12-17T01:07:32Z",
-  "host": "actions",
-  "level": "error",
-  "kind": "status_error",
-  "text": "3 status checks in a row failed (RuntimeError: status HTTP 500)"
- },
- {
   "id": "1797469898324-actions",
   "t": "2026-12-17T01:11:38Z",
   "host": "actions",
@@ -478,5 +470,13 @@
   "level": "info",
   "kind": "started",
   "text": "Watcher started on actions: checking every 30s"
+ },
+ {
+  "id": "1797542781163-actions",
+  "t": "2026-12-17T21:26:21Z",
+  "host": "actions",
+  "level": "success",
+  "kind": "done",
+  "text": "Full mark recorded (score 1). Watcher stopped."
  }
 ]
