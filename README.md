@@ -35,18 +35,30 @@ bash check.sh
 
 Shows the current state (idle / chart open / done), last check in UTC and local time,
 the score, and a **View log** button that loads every line of `logs.txt` — all
-30-second checks. If the watcher ever goes quiet, the pill turns red and says so.
+30-second checks. New `logs.txt` timestamps are written in IST (UTC+05:30);
+machine-readable timestamps in `status.json` and `events.json` remain UTC.
+If the watcher ever goes quiet, the pill turns red and says so.
 
-## LLM fallback (optional, free)
+## Vision fallback (OpenRouter)
 
-If the direct parsers (Chart.js / Plotly / ECharts / Highcharts / tooltips / JSON)
-cannot find enough date codes, the watcher asks **Gemini** (free Google AI Studio
-tier) to read the DOM dump + page screenshot. It is only called in that case.
+Direct parsers (Chart.js / Plotly / ECharts / Highcharts / SVG / DOM / tooltips / JSON)
+run first. When extraction is incomplete, the watcher tries the configured Claude
+Code CLI fallback first, then sends the page text and screenshot to OpenRouter.
 
-- Secret `GEMINI_API_KEY` — key from https://aistudio.google.com/apikey (free, no card)
-- Optional `GEMINI_MODEL` env (default `gemini-flash-latest`, falls back to `gemini-2.5-flash`)
+- GitHub Actions secret: `OPENROUTER_API_KEY`
+- Optional model setting: `OPENROUTER_MODEL` (default: `google/gemini-3.8-flash`)
+- API endpoint: `https://openrouter.ai/api/v1/chat/completions`
 
-Without the secret the watcher runs exactly as before (direct parsing only).
+The OpenRouter request uses an image input and requests a JSON response. Returned
+values still pass through the watcher's D-code, numeric-range and assignment validation;
+directly extracted values take precedence over conflicting model output.
+
+OpenRouter usage is billed according to the selected model/provider route. Check the
+current [OpenRouter model catalogue](https://openrouter.ai/models) and displayed
+pricing before enabling repeated vision requests. Do not assume every route is free.
+
+Without `OPENROUTER_API_KEY`, direct parsing and any configured Claude fallback still
+work; the OpenRouter fallback is skipped.
 
 ## Watchdog
 
@@ -54,19 +66,29 @@ Without the secret the watcher runs exactly as before (direct parsing only).
 it dispatches `watch-ga6-chart` again, so a stalled schedule heals itself.
 It goes idle once the score is 1 or the GA6 window has closed.
 
+## Retries
+
+The watcher checks every 30 seconds while the chart is open. By default,
+`MAX_ATTEMPTS=0` means there is no attempt cap: extraction and submission repeat
+until the grader records a full score or the current polling window ends. Set a
+positive `MAX_ATTEMPTS` only when a deliberate cap is required.
+
 ## Secrets
 
 - `GA6_QUERY` — the query string from the **Open your chart** link, i.e.
   `email=...&quizSign=...&questionId=q-night-chart-server` (URL-encoded).
-- `GEMINI_API_KEY` — optional free vision fallback.
+- `OPENROUTER_API_KEY` — optional API key for the vision fallback.
+- `OPENROUTER_MODEL` — optional non-secret model ID; the current default is
+  `google/gemini-3.8-flash`.
 
-Never commit either value. They live only in the repo's Actions secrets, and the
-public logs redact the token and any email address.
+Never commit secret values. Store credentials in GitHub Actions secrets and the
+private AWS environment file. The watcher redacts API keys, quiz tokens and email
+addresses before writing public logs.
 
 ## Manual run
 
 Actions → **watch-ga6-chart** → **Run workflow** (or
-`gh workflow run watch.yml --repo 22f2000145/ga6-night-chart`).
+`gh workflow run watch.yml --repo 24f2008896/ga6-night-chart`).
 A 60-second smoke test: add `-f poll_seconds=60`.
 
 ## Documentation

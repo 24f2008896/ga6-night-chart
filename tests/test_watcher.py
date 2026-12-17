@@ -6,14 +6,16 @@
                                             # (needs CLAUDE_CODE_OAUTH_TOKEN and CLAUDE_BIN)
 
 Scenarios
-  U1 redaction of logs          U2 commit guard blocks secrets   U3 LLM answer sanitising
-  U4 Claude gets a minimal env  E1 happy path end-to-end (with a prompt injection on the page)
+  U1 redaction + IST timestamps U2 commit guard blocks secrets  U3 LLM answer sanitising
+  U4 Claude gets a minimal env  U5 OpenRouter request/image/JSON  U6 unlimited retry default
+  E1 happy path end-to-end (with a prompt injection on the page)
   E2 kill switch pause/resume   E3 kill switch while chart is open (no submission)
   E4 expired link -> loud stop  E5 standby backup + takeover     E6 no secret anywhere in git history
   W1 website: XSS-proof feed, kill switch PUT, token only to api.github.com, CSP
   L1 (--live) Claude resists prompt injection and cannot read files outside its folder
 """
 import base64, http.server, importlib.util, json, os, re, shutil, socketserver, subprocess, sys, tempfile, threading, time, urllib.parse
+from datetime import datetime as RealDatetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "dump_chart.py")
@@ -25,7 +27,8 @@ D_SIGN = "v2.1799999999.DECOYsignAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/BBBBBBB+CCCC=="
 D_QUERY = urllib.parse.urlencode({"email": D_EMAIL, "quizSign": D_SIGN, "questionId": "q-night-chart-server"})
 D_GH = "ghp_" + "D" * 36
 D_CLAUDE = "sk-ant-oat01-" + "E" * 40
-DECOYS = [D_EMAIL, D_SIGN, urllib.parse.quote(D_SIGN, safe=""), urllib.parse.quote(D_EMAIL, safe=""), D_GH, D_CLAUDE,
+D_OPENROUTER = "sk-or-v1-" + "F" * 40
+DECOYS = [D_EMAIL, D_SIGN, urllib.parse.quote(D_SIGN, safe=""), urllib.parse.quote(D_EMAIL, safe=""), D_GH, D_CLAUDE, D_OPENROUTER,
           "DECOYsign", "DDDDDDDDDDDDDDDDDDDD", "EEEEEEEEEEEEEEEEEEEE"]
 TRUTH = {"D01": 1240, "D02": 1875, "D03": 603, "D04": 2210}
 ASSIGNMENT = "A7Q-912"
@@ -147,7 +150,7 @@ def fresh_repo():
 
 
 def env(**kw):
-    e = {k: v for k, v in os.environ.items() if not k.startswith(("GA6_", "GH_", "GITHUB_", "CLAUDE", "GEMINI", "OPENROUTER", "STANDBY"))}
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("GA6_", "GH_", "GITHUB_", "CLAUDE", "GEMINI", "OPENROUTER", "STANDBY", "MAX_ATTEMPTS"))}
     e.update(GA6_QUERY=D_QUERY, GA6_BASE=BASE, GH_API=BASE, GITHUB_REPOSITORY="test/repo", GH_PUSH_TOKEN=D_GH,
              CHECK_SECONDS="1", POLL_SECONDS="60", SKIP_INSTALL="1", WATCH_HOST="aws", MAX_ATTEMPTS="2")
     e.update({k: str(v) for k, v in kw.items()})
@@ -198,12 +201,36 @@ def load_module(extra_env):
 # ------------------------------------------------------------------ unit tests
 def unit_tests():
     print("Unit tests")
-    m = load_module(env(CLAUDE_CODE_OAUTH_TOKEN=D_CLAUDE))
+    m = load_module(env(
+        CLAUDE_CODE_OAUTH_TOKEN=D_CLAUDE,
+        OPENROUTER_API_KEY=D_OPENROUTER
+    ))
     tmp = tempfile.mkdtemp(); m.LOGFILE = os.path.join(tmp, "logs.txt")
     m.log("raw", D_SIGN, "enc", urllib.parse.quote(D_SIGN, safe=""), "mail", D_EMAIL, "gh", D_GH,
-          "pat github_pat_" + "Z" * 30, "claude", D_CLAUDE, "query", D_QUERY, "other ghp_" + "Q" * 36)
+          "pat github_pat_" + "Z" * 30, "claude", D_CLAUDE, "openrouter", D_OPENROUTER,
+          "query", D_QUERY, "other ghp_" + "Q" * 36,
+          "other openrouter sk-or-v1-" + "G" * 30)
     out = open(m.LOGFILE).read()
-    check("U1 logs: every secret/token shape redacted", not leaked(out) and "ghp_Q" not in out and "github_pat_Z" not in out, out[:200])
+    check("U1 logs: every secret/token shape redacted",
+          not leaked(out) and "ghp_Q" not in out and "github_pat_Z" not in out
+          and "sk-or-v1-G" not in out, out[:200])
+
+    original_datetime = m.datetime
+    class FixedDatetime:
+        @staticmethod
+        def now(tz=None):
+            return RealDatetime(2026, 12, 17, 9, 8, 7, tzinfo=tz)
+    m.datetime = FixedDatetime
+    try:
+        m.log("timezone marker test")
+    finally:
+        m.datetime = original_datetime
+    out = open(m.LOGFILE).read()
+    check(
+    "U1b logs explicitly identify IST",
+    "2026-12-17 09:08:07 IST timezone marker test" in out,
+    out.splitlines()[-1] if out else "empty log"
+    )
 
     d, work = fresh_repo()
     os.chdir(work); m.HERE = work
@@ -238,13 +265,71 @@ def unit_tests():
     finally:
         m.subprocess.run = real
     e = captured.get("env", {})
-    check("U4 Claude env has no GA6 link / GitHub token / Gemini key",
-          e and not any(k in e for k in ("GA6_QUERY", "GH_PUSH_TOKEN", "GH_TOKEN", "GEMINI_API_KEY")) and not leaked(json.dumps({k: v for k, v in e.items() if k != "CLAUDE_CODE_OAUTH_TOKEN"})), sorted(e))
+    check("U4 Claude env has no GA6 link / GitHub token / model API keys",
+          e and not any(k in e for k in (
+              "GA6_QUERY", "GH_PUSH_TOKEN", "GH_TOKEN",
+              "GEMINI_API_KEY", "OPENROUTER_API_KEY"
+          )) and not leaked(json.dumps({
+              k: v for k, v in e.items()
+              if k != "CLAUDE_CODE_OAUTH_TOKEN"
+          })), sorted(e))
     check("U4 Claude HOME is a throwaway folder == its cwd", e.get("HOME") == captured.get("cwd") and "ga6-claude-" in e.get("HOME", ""))
     a = captured.get("args", [])
     check("U4 Claude may only Read ./chart.png; Bash/Write/Edit/Web blocked",
           "Read(./chart.png)" in a and all(t in a for t in ("Bash", "Write", "Edit", "WebFetch", "WebSearch")))
     check("U4 page text injection is passed only as data inside the prompt (no shell)", isinstance(a, list) and a[1] == "-p")
+
+    # Mock OpenRouter: verify the request contract without a network call or API spend.
+    captured_or = {}
+    def fake_http_abs(method, url, body=None, headers=None, timeout=60):
+        captured_or.update(
+            method=method, url=url, body=body, headers=headers, timeout=timeout
+        )
+        response = {
+            "choices": [{
+                "message": {
+                    "content": json.dumps({
+                        "assignment": "A1Q",
+                        "values": {"D01": 123}
+                    })
+                }
+            }]
+        }
+        return 200, json.dumps(response).encode("utf-8")
+
+    real_http_abs = m.http_abs
+    m.http_abs = fake_http_abs
+    try:
+        parsed = m.openrouter_extract(
+            {"page": {"text": "chart data"}, "tooltips": []},
+            [b"fake-png"],
+            {},
+            "A1"
+        )
+    finally:
+        m.http_abs = real_http_abs
+
+    content = captured_or.get("body", {}).get("messages", [{}])[0].get("content", [])
+    image_part = content[1] if len(content) > 1 else {}
+    check("U5 OpenRouter uses chat completions with image + JSON mode",
+          captured_or.get("method") == "POST"
+          and captured_or.get("url") == "https://openrouter.ai/api/v1/chat/completions"
+          and captured_or.get("body", {}).get("model") == m.OPENROUTER_MODEL
+          and captured_or.get("body", {}).get("response_format") == {"type": "json_object"}
+          and image_part.get("type") == "image_url"
+          and image_part.get("image_url", {}).get("url", "").startswith("data:image/png;base64,"),
+          captured_or)
+    check("U5 OpenRouter key is sent in Authorization and answer is validated",
+          captured_or.get("headers", {}).get("Authorization") == "Bearer " + D_OPENROUTER
+          and parsed == {"assignment": "A1Q", "values": {"D01": 123}},
+          parsed)
+
+    default_env = env()
+    default_env.pop("MAX_ATTEMPTS", None)
+    default_module = load_module(default_env)
+    check("U6 unlimited attempts are the default",
+          default_module.MAX_ATTEMPTS == 0,
+          default_module.MAX_ATTEMPTS)
 
 
 # ------------------------------------------------------------------ end-to-end
@@ -260,7 +345,11 @@ def e2e_tests():
     except subprocess.TimeoutExpired:
         p.kill(); out = p.communicate()[0]
     rep = json.load(open(os.path.join(work, "report.json"))) if os.path.exists(os.path.join(work, "report.json")) else {}
-    check("E1 exits cleanly after full mark", p.returncode == 0, out[-400:])
+    check(
+    "E1 exits cleanly after full mark",
+    p.returncode == 0 and S.score == 1 and "done" in kinds(work),
+    out[-4000:]
+)
     check("E1 report has exact values despite injected '999999999'", rep.get("values") == TRUTH, rep)
     check("E1 report assignment correct", rep.get("assignment") == ASSIGNMENT, rep)
     check("E1 submitted a commit permalink", S.submits and S.submits[-1]["url"].endswith("/report.json"), S.submits)
@@ -345,8 +434,11 @@ def web_tests():
         r = route.request; seen.append((r.url, r.headers.get("authorization", "")))
         if r.method == "PUT":
             puts.append(json.loads(r.post_data)); return route.fulfill(status=200, json={"content": {}})
-        if r.url.endswith("/repos/22f2000145/ga6-night-chart"):
-            return route.fulfill(status=200, json={"permissions": {"push": True}})
+        if r.url.endswith("/repos/24f2008896/ga6-night-chart"):
+            return route.fulfill(
+                status=200,
+                json={"permissions": {"push": True}}
+            )
         if "/contents/control.json" in r.url and "raw" not in r.headers.get("accept", ""):
             return route.fulfill(status=200, json={"sha": "abc123"})
         name = r.url.split("/contents/")[1].split("?")[0] if "/contents/" in r.url else ""

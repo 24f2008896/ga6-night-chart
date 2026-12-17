@@ -103,7 +103,7 @@ def _trim_log():
 def log(*a):
     global _log_writes
 
-    timestamp = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
+    timestamp = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S %Z")
     line = redact(timestamp + " " + " ".join(str(x) for x in a))
 
     print(line, flush=True)

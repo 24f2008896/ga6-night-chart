@@ -6,8 +6,8 @@ Everything about the unattended watcher for the GA6 question **“The chart with
 > **One command checks everything:** `bash check.sh`
 > (prints status, log cadence, runs, watchdog, Pages build, secrets, and a verdict)
 
-- **Repo:** https://github.com/22f2000145/ga6-night-chart
-- **Dashboard:** https://atul1226.in/ga6-night-chart/ (`https://22f2000145.github.io/ga6-night-chart/` redirects here)
+- **Repo:** https://github.com/24f2008896/ga6-night-chart
+- **Dashboard:** https://atul1226.in/ga6-night-chart/ (`https://24f2000145.github.io/ga6-night-chart/` redirects here)
 - **Closes:** 2026-12-20 23:59:59 IST (18:29:59 UTC)
 
 ---
@@ -44,7 +44,7 @@ GitHub Actions (cloud, no laptop needed)
 │  Playwright headless Chromium                                        │
 │    GET /questionData  → dump Chart.js / Plotly / ECharts /           │
 │                          Highcharts, SVG/DOM, tooltips, JSON         │
-│    direct parse ──( <3 dates )──> Gemini fallback (screenshot+DOM)   │
+│    direct parse ──( incomplete )──> Claude CLI, then OpenRouter vision fallback   │
 │                  ▼                                                    │
 │  report.json → git commit → POST /night-chart-submit (permalink)      │
 │  logs.txt + status.json → git commit every ~7.5 min                  │
@@ -78,14 +78,19 @@ The only gap is the few seconds needed for the pending run to boot (~30–60 s e
 
 ## 4. Timeline when the chart opens
 
+The attempt counter is local to each watcher process. `MAX_ATTEMPTS=0` (the default)
+removes the retry cap for that process; a positive value applies an explicit cap.
+Retries still stop when a full score is recorded or the process reaches the end of
+its configured polling window.
+
 | When | What happens |
 |---|---|
 | ≤30 s | status returns `active: true`; page pill turns green “Chart is OPEN — solving” |
 | +5–20 s | Chromium loads `/questionData`, dumps libraries + DOM + tooltips |
 | +10–60 s | direct parse; ~120 hover points sampled for tooltip values |
-| if <3 dates | Gemini reads page text + screenshot (free tier) |
+| if extraction is incomplete | Claude CLI is tried first when configured; OpenRouter then reads page text + screenshot |
 | +5 s | `report.json` + `extract.txt` + `README.md` committed; permalink submitted |
-| retries | up to 8 extraction attempts, 30 s apart, while the chart stays open |
+| retries | every 30 s while the chart remains open; `MAX_ATTEMPTS=0` means unlimited attempts (default) |
 | done | score 1 → run exits; status shows “Done — full mark recorded” |
 
 A wrong or partial submission is harmless: the grader keeps the **best** score, and each
@@ -95,7 +100,7 @@ attempt resubmits the updated file.
 
 | File | Role |
 |---|---|
-| `dump_chart.py` | the watcher: status loop, Playwright dump, parsers, Gemini fallback, git, submit |
+| `dump_chart.py` | watcher: status loop, Playwright dump, parsers, Claude/OpenRouter fallbacks, git, submit |
 | `.github/workflows/watch.yml` | schedule, 30 s env, secret wiring |
 | `.github/workflows/watchdog.yml` | self-healing re-dispatch every 30 min |
 | `watchdog.py` | watchdog logic (staleness, close date, dispatch) |
@@ -114,6 +119,10 @@ attempt resubmits the updated file.
 { "updated": "2026-12-12T13:22:21Z", "active": false, "score": 0, "note": "no chart open" }
 ```
 
+Human-readable timestamps written to `logs.txt` use IST (UTC+05:30), independent
+of the host's configured timezone. Keep machine-readable `status.json` and
+`events.json` timestamps in UTC.
+
 `report.json` (submitted)
 ```json
 { "assignment": "ga6-night-chart", "values": { "D01": 4120, "D02": 3375 } }
@@ -125,8 +134,9 @@ change what was graded.
 
 ## 7. Security model
 
-- **Secrets** (Actions → Settings → Secrets): `GA6_QUERY` (email + quizSign + questionId) and
-  `GEMINI_API_KEY`. They are encrypted, injected as env vars, and never written to the repo.
+- **Secrets** (Actions → Settings → Secrets): `GA6_QUERY` (email + quizSign + questionId)
+  and `OPENROUTER_API_KEY`. They are encrypted, injected as environment variables, and
+  never written to the repository. `OPENROUTER_MODEL` is optional non-secret configuration.
 - **Redaction:** `log()` replaces the token and any email with `<redacted>` / `<email>`;
   `::add-mask::` hides them in the Actions run log.
 - **Public repo contains:** code, logs, status, and `report.json` only — no credentials.
@@ -139,34 +149,34 @@ change what was graded.
 bash check.sh
 
 # latest runs
-gh run list  --repo 22f2000145/ga6-night-chart --limit 5
+gh run list  --repo 24f2008896/ga6-night-chart --limit 5
 
 # full log of a run
-gh run view <run-id> --repo 22f2000145/ga6-night-chart --log
+gh run view <run-id> --repo 24f2008896/ga6-night-chart --log
 
 # a run's steps/status
-gh run view <run-id> --repo 22f2000145/ga6-night-chart
+gh run view <run-id> --repo 24f2008896/ga6-night-chart
 
 # trigger a watcher run now
-gh workflow run watch.yml --repo 22f2000145/ga6-night-chart
+gh workflow run watch.yml --repo 24f2008896/ga6-night-chart
 
 # trigger a short test (60 s)
-gh workflow run watch.yml --repo 22f2000145/ga6-night-chart -f poll_seconds=60
+gh workflow run watch.yml --repo 24f2008896/ga6-night-chart -f poll_seconds=60
 
 # force the watchdog to dispatch (test)
-gh workflow run watchdog.yml --repo 22f2000145/ga6-night-chart -f stale_seconds=0
+gh workflow run watchdog.yml --repo 24f2008896/ga6-night-chart -f stale_seconds=0
 
 # stop / restart everything
-gh workflow disable watch.yml   --repo 22f2000145/ga6-night-chart
-gh workflow enable  watch.yml   --repo 22f2000145/ga6-night-chart
-gh run cancel <run-id>          --repo 22f2000145/ga6-night-chart
+gh workflow disable watch.yml   --repo 24f2008896/ga6-night-chart
+gh workflow enable  watch.yml   --repo 24f2008896/ga6-night-chart
+gh run cancel <run-id>          --repo 24f2008896/ga6-night-chart
 
 # live files
-curl -s https://raw.githubusercontent.com/22f2000145/ga6-night-chart/main/status.json
-curl -s https://raw.githubusercontent.com/22f2000145/ga6-night-chart/main/logs.txt | tail
+curl -s https://raw.githubusercontent.com/24f2008896/ga6-night-chart/main/status.json
+curl -s https://raw.githubusercontent.com/24f2008896/ga6-night-chart/main/logs.txt | tail
 
 # secrets (names only)
-gh secret list --repo 22f2000145/ga6-night-chart
+gh secret list --repo 24f2008896/ga6-night-chart
 ```
 
 ## 9. Troubleshooting
@@ -177,8 +187,9 @@ gh secret list --repo 22f2000145/ga6-night-chart
 | `status error: URLError` in log | network/Cloudflare blip | self-recovers next tick; if continuous, check `GA6_QUERY` |
 | `submit HTTP 401/403` | expired/invalid `quizSign` | refresh `GA6_QUERY` (§10), then dispatch a run |
 | `submit HTTP 422` / URL rejected | permalink not public yet | retried 6× with sleeps; check repo is public |
-| `could not extract assignment/values` | unknown chart library + Gemini failed | read the run log; the dump is in `extract.txt` of that run |
-| `gemini fallback HTTP 429` | free-tier per-minute quota | retries on the next attempt; not fatal |
+| `could not extract assignment/values` | unknown chart library or Claude/OpenRouter could not return usable data | inspect the run log and the dump in `extract.txt`; the watcher retries while the chart stays open |
+| `openrouter fallback HTTP 401/402/429` | invalid key, insufficient credits, rate limit, or provider quota | check the key/credits and model route in OpenRouter; the next watcher attempt retries |
+| `openrouter fallback HTTP 400/404` | unsupported model/parameter or unavailable route | verify `OPENROUTER_MODEL` and its image/JSON support in the OpenRouter model catalogue |
 | No runs at all | workflow disabled / schedule broken | `gh workflow enable watch.yml`; watchdog restores runs |
 | Scores stay 0 but submissions succeed | values rounded/extraction wrong | inspect `report.json`; parser order is libraries → DOM → text → LLM |
 | Pages 404 | Pages build failed/throttled | `gh api repos/.../pages/builds/latest`; commits keep retrying |
@@ -187,7 +198,7 @@ gh secret list --repo 22f2000145/ga6-night-chart
 
 **`GA6_QUERY`** (email + quizSign + questionId, URL-encoded):
 ```bash
-python3 - <<'EOF' | gh secret set GA6_QUERY --repo 22f2000145/ga6-night-chart
+python3 - <<'EOF' | gh secret set GA6_QUERY --repo 24f2008896/ga6-night-chart
 import urllib.parse
 print(urllib.parse.urlencode({
   "email": "YOUR_EMAIL",
@@ -195,14 +206,36 @@ print(urllib.parse.urlencode({
   "questionId": "q-night-chart-server",
 }))
 EOF
-gh workflow run watch.yml --repo 22f2000145/ga6-night-chart
+gh workflow run watch.yml --repo 24f2008896/ga6-night-chart
 ```
 
-**`GEMINI_API_KEY`** (free tier, https://aistudio.google.com/apikey):
+**`OPENROUTER_API_KEY`**:
+
+For GitHub Actions, enter the key at the prompt (the value is not echoed into the command):
+
 ```bash
-gh secret set GEMINI_API_KEY --repo 22f2000145/ga6-night-chart   # paste at prompt
+gh secret set OPENROUTER_API_KEY --repo 24f2008896/ga6-night-chart
 ```
-Secrets are read at job start — no code change or restart needed.
+
+Set the same key in the private AWS environment file used by `ga6-watch`
+(`~/ga6-night-chart.env`, mode 600), for example:
+
+```bash
+OPENROUTER_API_KEY=your_key_here
+OPENROUTER_MODEL=google/gemini-3.8-flash
+MAX_ATTEMPTS=0
+```
+
+Do not commit this file or paste the actual key into an issue, log or source file.
+After both environments have migrated and a run has been verified, remove the
+obsolete Actions secret if it is still present:
+
+```bash
+gh secret delete GEMINI_API_KEY --repo 24f2008896/ga6-night-chart
+```
+
+Secrets are read when a process starts. Restart the AWS service after changing its
+environment file, and start a new Actions run after changing repository secrets.
 
 ## 11. Cost and limits
 
@@ -210,15 +243,15 @@ Secrets are read at job start — no code change or restart needed.
 |---|---|---|
 | Actions minutes | ~6 h per 4 h wall-clock, public repo | free (unlimited for public repos) |
 | Pages builds | ~8/hour (log commit every 7.5 min) | free, under the 10/hour soft limit |
-| Gemini | only when direct parsing fails; a few requests/day worst case | free tier (~10 RPM / ~1,500 RPD) |
+| OpenRouter | only when direct parsing is incomplete and Claude yields no result | usage-priced by the selected model/provider; check current model pricing |
 | Storage | `logs.txt` ≤ 60k lines (~12 days) | negligible |
 
 ## 12. After GA6 closes (2026-12-20 23:59 IST)
 
 ```bash
-gh workflow disable watch.yml    --repo 22f2000145/ga6-night-chart
-gh workflow disable watchdog.yml --repo 22f2000145/ga6-night-chart
-gh secret delete GEMINI_API_KEY  --repo 22f2000145/ga6-night-chart
+gh workflow disable watch.yml    --repo 24f2008896/ga6-night-chart
+gh workflow disable watchdog.yml --repo 24f2008896/ga6-night-chart
+gh secret delete OPENROUTER_API_KEY --repo 24f2008896/ga6-night-chart
 ```
 The watchdog already goes idle automatically at the close date; disabling is for tidiness.
 
@@ -226,7 +259,7 @@ The watchdog already goes idle automatically at the close date; disabling is for
 
 - 30 s cadence confirmed on GitHub: `12:00:33 → 12:01:04 → 12:01:34` and continuous runs since.
 - Manual end-to-end run: success, exactly 30 s spacing, clean exit at the poll window.
-- Gemini fallback tested twice: page text (4/4 values) and a chart image only (6/6 bar values).
+- OpenRouter request construction, image attachment, JSON response parsing and key handling are covered by mocked unit tests; this does not claim a live billable model call.
 - Watchdog tested: fresh → “healthy”, stale → dispatch, score 1 → idle, missing status → dispatch.
 - Dashboard tested in headless Chromium: status renders, “View log” loads all lines, no console errors.
 - Secret-leak scan of public `logs.txt`: 0 occurrences of token or email.
@@ -258,8 +291,10 @@ The watchdog already goes idle automatically at the close date; disabling is for
   with Contents: Read and write on this repo) or by editing `control.json` on GitHub.
 - **Notifications:** `events.json` (last 60 events), pushed immediately. The dashboard shows the feed and pops a browser
   notification with a beep for each new event while the page is open.
-- **LLM fallback:** Claude Code CLI (subscription token) first, then Gemini. Claude gets a throwaway HOME and a minimal
-  env, can only `Read(./chart.png)`, and its answer is sanitised (D-codes, 0 <= value < 1e9, plain assignment ids).
+- **LLM fallback:** Claude Code CLI (when configured) first, then OpenRouter vision. Claude gets a throwaway HOME
+  and minimal environment, can only `Read(./chart.png)`, and its answer is sanitised
+  (D-codes, 0 <= value < 1e9, plain assignment IDs). OpenRouter credentials are kept out
+  of the Claude subprocess environment.
 - **Leak guards:** log redaction by value and by token shape; every commit's added lines are scanned and a
   secret-bearing change is discarded; `publish()` refuses a report that looks like it carries a secret.
 - **Tests:** `python tests/test_watcher.py [--live]` (fake GA6 + GitHub server, decoy secrets only; 39 checks).
